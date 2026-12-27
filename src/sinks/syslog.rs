@@ -213,6 +213,7 @@ impl SyslogSinkConfig {
             syslog: self.syslog.clone(),
         }
         .build()
+        .with_source_structured_data()
     }
 }
 

@@ -365,6 +365,46 @@ async fn tcp_octet_counting_rfc5424_with_proc_id_msg_id_structured_data_reaches_
 }
 
 #[tokio::test]
+async fn namespaced_source_structured_data_reaches_rsyslog() {
+    use std::sync::Arc;
+
+    use vector_lib::{
+        codecs::{SyslogDeserializerConfig, decoding::format::Deserializer},
+        config::LogNamespace,
+    };
+
+    trace_init();
+    wait_for_rsyslog().await;
+
+    let message = format!("forwarded-{}", random_string(12));
+    let data = r#"[request@32473 id="abc"][trace@32473 span="xyz"]"#;
+    let input = format!(
+        "<14>1 2025-08-28T18:30:00Z vector-integration-host vector-integration-app - - {data} {message}"
+    );
+    let source = SyslogDeserializerConfig::from_source("syslog");
+    let namespace = LogNamespace::Vector;
+    let mut events = source.build().parse(input.into(), namespace).unwrap();
+    let mut event = events.pop().unwrap();
+    namespace.insert_standard_vector_source_metadata(
+        event.as_mut_log(),
+        "syslog",
+        chrono::Utc::now(),
+    );
+    let schema = source
+        .schema_definition(namespace)
+        .with_standard_vector_source_metadata();
+    event
+        .metadata_mut()
+        .set_schema_definition(&Arc::new(schema));
+
+    run_sink(rsyslog_octet_config(), event).await;
+
+    let record = wait_for_record("tcp-octet.log", &message).await;
+    assert_received_syslog(&record, 14, &message);
+    assert_eq!(record.field("structured_data"), data);
+}
+
+#[tokio::test]
 async fn rsyslog_preserves_literal_and_normalized_names() {
     trace_init();
     wait_for_rsyslog().await;
