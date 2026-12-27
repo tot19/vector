@@ -1,0 +1,53 @@
+name: Verify Vector service graph
+
+on:
+  push:
+    branches: [ci/verify-service-graph-7ed1675]
+
+permissions:
+  contents: read
+
+jobs:
+  graph:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_BUILD_JOBS: "3"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 7a6a39f17cf1968ff82c81433a831b59797b64e8
+          persist-credentials: false
+
+      - name: Install the Vector build dependencies
+        run: |
+          sudo bash scripts/environment/install-debian-build-deps.sh
+          bash scripts/environment/install-protoc.sh "$RUNNER_TEMP/protobuf"
+          echo "$RUNNER_TEMP/protobuf" >> "$GITHUB_PATH"
+
+      - name: Check default features and explicit typed trace opt-in
+        run: |
+          cargo tree -p vector --locked -e features -i codecs > default-tree
+          cargo tree -p vector --locked --no-default-features --features transforms-service_graph -e features -i codecs > graph-tree
+          cargo tree -p vector --locked --no-default-features --features transforms-service_graph,typed-trace -e features -i codecs > opt-in-tree
+          if grep -F 'codecs feature "typed-trace"' default-tree graph-tree; then
+            echo "Unexpected change to the default OTLP serializer"
+            exit 1
+          fi
+          grep -F 'codecs feature "typed-trace"' opt-in-tree
+
+      - name: Run the affected library suites including event buffers and OTLP serialization
+        run: >-
+          cargo test --locked -p vector -p vector-core -p opentelemetry-proto -p codecs
+          --no-default-features --features vector/transforms-service_graph
+          --lib -- --test-threads=3
+
+      - name: Check service graph and OTLP code with Clippy
+        run: >-
+          cargo clippy --locked -p vector -p opentelemetry-proto --no-default-features
+          --features vector/transforms-service_graph --lib --tests
