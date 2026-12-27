@@ -156,7 +156,7 @@ impl<'a> ConfigDecanter<'a> {
                 proc_id,
                 msg_id,
             },
-            structured_data: self.get_structured_data(),
+            structured_data: self.get_structured_data(&config.rfc),
             message: self.get_payload(),
         }
     }
@@ -166,11 +166,21 @@ impl<'a> ConfigDecanter<'a> {
             .map(|v| v.to_string_lossy().into_owned())
     }
 
-    fn get_structured_data(&self) -> Option<StructuredData> {
-        self.log
-            .get(event_path!("structured_data"))
-            .and_then(|v| v.as_object().cloned())
-            .map(StructuredData::from)
+    fn get_structured_data(&self, rfc: &SyslogRFC) -> Option<StructuredData> {
+        let fields = self.log.get(event_path!("structured_data"))?.as_object()?;
+        match rfc {
+            SyslogRFC::Rfc3164 => {
+                // This format cannot transmit structured data. Check for its
+                // presence without cloning, flattening, or renaming fields.
+                if !fields.is_empty() {
+                    debug!(
+                        "Structured data present but ignored - RFC 3164 does not support structured data. Consider using RFC 5424 instead."
+                    );
+                }
+                None
+            }
+            SyslogRFC::Rfc5424 => Some(StructuredData::from(fields.clone())),
+        }
     }
 
     fn get_timestamp(&self) -> DateTime<Utc> {
@@ -591,17 +601,6 @@ impl SyslogMessage {
             SyslogRFC::Rfc3164 => {
                 result.push_str(&self.tag.encode_rfc_3164());
 
-                // RFC 3164 does not support structured data
-                if self
-                    .structured_data
-                    .as_ref()
-                    .is_some_and(|sd| !sd.elements.is_empty())
-                {
-                    debug!(
-                        "Structured data present but ignored - RFC 3164 does not support structured data. Consider using RFC 5424 instead."
-                    );
-                }
-
                 if !self.message.is_empty() {
                     result.push(' ');
                     result.push_str(&Self::sanitize_rfc3164_message(&self.message));
@@ -983,6 +982,15 @@ mod tests {
         // RFC 3164 does not support structured data, so it's ignored
         let expected = "<26>Aug 28 18:30:00 test-host.com my-app[12345]: original message";
         assert_eq!(output, expected);
+    }
+
+    #[test]
+    fn only_rfc5424_prepares_structured_data() {
+        let log = create_test_log();
+        let decanter = ConfigDecanter::new(&log);
+        assert!(decanter.get_structured_data(&SyslogRFC::Rfc3164).is_none());
+        let data = decanter.get_structured_data(&SyslogRFC::Rfc5424).unwrap();
+        assert_eq!(data.encode(), r#"[metrics retries="3"]"#);
     }
 
     #[test]

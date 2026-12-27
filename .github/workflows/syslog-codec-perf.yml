@@ -1,0 +1,58 @@
+name: Compare syslog serialization
+on:
+  push:
+    branches: ['perf/syslog-5dcfea9']
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_PROFILE_BENCH_DEBUG: '0'
+      CARGO_PROFILE_BENCH_LTO: 'off'
+      CARGO_PROFILE_BENCH_CODEGEN_UNITS: '16'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      CARGO_TERM_COLOR: never
+      CODEC: lib/codecs/src/encoding/format/syslog.rs
+      BASELINE: 5dcfea9e145814913d44ab0f158794214f91944c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Prepare runner
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$BASELINE"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends protobuf-compiler libssl-dev pkg-config cmake libclang-dev
+          rustc -Vv
+          cargo -V
+          lscpu
+      - name: Check formatting on the measured Rust sources
+        continue-on-error: true
+        run: rustfmt --edition 2024 --check "$CODEC" lib/codecs/benches/syslog.rs
+      - name: Test both revisions and compare on one machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_codec() {
+            cargo test --locked --release -p codecs --features syslog --lib encoding::format::syslog
+          }
+          bench_codec() {
+            cargo bench --locked -p codecs --features syslog --bench syslog -- \
+              --sample-size 80 --warm-up-time 2 --measurement-time 4 --noplot "$@"
+          }
+          git restore --source="$BASELINE" --worktree -- "$CODEC"
+          test_codec
+          bench_codec --save-baseline before
+          git restore --source=HEAD --worktree -- "$CODEC"
+          test_codec
+          bench_codec --baseline before
+          git diff --exit-code -- "$CODEC"
