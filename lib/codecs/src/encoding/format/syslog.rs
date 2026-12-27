@@ -647,7 +647,7 @@ impl Tag {
             .filter(|pid| pid.len() + "[]:".len() < RFC3164_TAG_MAX_LENGTH);
         let suffix_len = proc_id.map_or(1, |pid| pid.len() + "[]:".len());
         let limit = RFC3164_TAG_MAX_LENGTH - suffix_len;
-        output.push_str(&self.app_name[..self.app_name.floor_char_boundary(limit)]);
+        output.extend(self.app_name.chars().take(limit));
         if let Some(pid) = proc_id {
             output.push('[');
             output.push_str(pid);
