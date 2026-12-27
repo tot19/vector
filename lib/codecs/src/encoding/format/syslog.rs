@@ -599,7 +599,7 @@ impl SyslogMessage {
 
         match rfc {
             SyslogRFC::Rfc3164 => {
-                result.push_str(&self.tag.encode_rfc_3164());
+                self.tag.write_rfc_3164(&mut result);
 
                 if !self.message.is_empty() {
                     result.push(' ');
@@ -607,7 +607,7 @@ impl SyslogMessage {
                 }
             }
             SyslogRFC::Rfc5424 => {
-                result.push_str(&self.tag.encode_rfc_5424());
+                self.tag.write_rfc_5424(&mut result);
                 result.push(' ');
 
                 match &self.structured_data {
@@ -638,35 +638,30 @@ struct Tag {
 }
 
 impl Tag {
-    fn encode_rfc_3164(&self) -> String {
-        // The TAG is limited to `RFC3164_TAG_MAX_LENGTH` characters, including
-        // the terminating ':'. When the full tag does not fit, truncate the
-        // app_name and keep "[proc_id]" intact; if even that is impossible,
-        // drop the proc_id entirely rather than emit a corrupted, unbalanced
-        // "app[123:" tag.
-        if let Some(proc_id) = self.proc_id.as_deref() {
-            let tag = format!("{}[{proc_id}]:", self.app_name);
-            if tag.chars().count() <= RFC3164_TAG_MAX_LENGTH {
-                return tag;
-            }
-
-            let bracket_chars = proc_id.chars().count() + "[]:".len();
-            if bracket_chars < RFC3164_TAG_MAX_LENGTH {
-                let mut app_name = self.app_name.clone();
-                truncate_chars(&mut app_name, RFC3164_TAG_MAX_LENGTH - bracket_chars);
-                return format!("{app_name}[{proc_id}]:");
-            }
+    fn write_rfc_3164(&self, output: &mut String) {
+        // The sanitized fields are ASCII. Keep the entire [proc_id] suffix
+        // only when it leaves room for at least one app character and ':'.
+        let proc_id = self
+            .proc_id
+            .as_deref()
+            .filter(|pid| pid.len() + "[]:".len() < RFC3164_TAG_MAX_LENGTH);
+        let suffix_len = proc_id.map_or(1, |pid| pid.len() + "[]:".len());
+        let limit = RFC3164_TAG_MAX_LENGTH - suffix_len;
+        output.push_str(&self.app_name[..self.app_name.floor_char_boundary(limit)]);
+        if let Some(pid) = proc_id {
+            output.push('[');
+            output.push_str(pid);
+            output.push(']');
         }
-
-        let mut app_name = self.app_name.clone();
-        truncate_chars(&mut app_name, RFC3164_TAG_MAX_LENGTH - 1);
-        format!("{app_name}:")
+        output.push(':');
     }
 
-    fn encode_rfc_5424(&self) -> String {
-        let proc_id_str = self.proc_id.as_deref().unwrap_or(NIL_VALUE);
-        let msg_id_str = self.msg_id.as_deref().unwrap_or(NIL_VALUE);
-        format!("{} {proc_id_str} {msg_id_str}", self.app_name)
+    fn write_rfc_5424(&self, output: &mut String) {
+        output.push_str(&self.app_name);
+        output.push(' ');
+        output.push_str(self.proc_id.as_deref().unwrap_or(NIL_VALUE));
+        output.push(' ');
+        output.push_str(self.msg_id.as_deref().unwrap_or(NIL_VALUE));
     }
 }
 
@@ -707,7 +702,9 @@ impl From<&ObjectMap> for StructuredData {
         // we only copy the keys and values retained in the output.
         for (id, value) in fields {
             if is_valid_sd_name(id) {
-                elements.values.insert(id.as_str().to_owned(), sd_params(value));
+                elements
+                    .values
+                    .insert(id.as_str().to_owned(), sd_params(value));
             } else {
                 pending.push((id, value));
             }
@@ -739,7 +736,9 @@ fn sd_params(value: &Value) -> BTreeMap<String, String> {
     let mut pending = Vec::new();
     for (key, value) in obj {
         if !matches!(value, Value::Object(_)) && is_valid_sd_name(key) {
-            params.values.insert(key.as_str().to_owned(), sd_param_value(value));
+            params
+                .values
+                .insert(key.as_str().to_owned(), sd_param_value(value));
         } else {
             pending.push((key, value));
         }
@@ -1263,6 +1262,21 @@ mod tests {
         let output = run_encode(config, Event::Log(log));
         let expected_tag = " this-is-a-very-very-long-applic: ";
         assert!(output.contains(expected_tag), "got: {output}");
+    }
+
+    #[test]
+    fn rfc3164_keeps_a_complete_pid_only_if_one_app_character_fits() {
+        let longest = format!("a[{}]:", "7".repeat(28));
+        for (length, expected) in [(28, longest.as_str()), (29, "app:")] {
+            let tag = Tag {
+                app_name: "app".to_owned(),
+                proc_id: Some("7".repeat(length)),
+                msg_id: None,
+            };
+            let mut output = String::new();
+            tag.write_rfc_3164(&mut output);
+            assert_eq!(output, expected);
+        }
     }
 
     #[test]

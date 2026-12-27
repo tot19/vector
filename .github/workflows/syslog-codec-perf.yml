@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 3
+          fetch-depth: 5
           persist-credentials: false
       - name: Prepare runner
         run: |
@@ -57,6 +57,7 @@ jobs:
         if: always()
         run: rustfmt --edition 2024 --check "$CODEC" lib/codecs/benches/syslog.rs
       - name: Check the codec library and benchmark with Clippy
+        if: always()
         run: cargo clippy --locked --release -p codecs --features syslog --lib --bench syslog
 
   sink-tests:
@@ -75,7 +76,32 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends protobuf-compiler libssl-dev pkg-config cmake libclang-dev libsasl2-dev
       - name: Run sink tests
-        run: cargo test --locked -p vector --no-default-features --features sinks-syslog --lib sinks::syslog
+        run: |
+          cargo test --locked -p vector --no-default-features --features syslog-integration-tests --lib sinks::syslog::tests
+      - name: Test against the repository's rsyslog and syslog-ng receivers
+        env:
+          VECTOR_NETWORK: syslog-test
+          CONFIG_VERSION: "2026-02"
+          COMPOSE_FILE: tests/integration/syslog/config/compose.yaml
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(cargo test --locked -p vector --no-default-features --features syslog-integration-tests --lib --no-run --message-format=json | jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null) | .executable')"
+          test -x "$binary"
+          mkdir -p "$RUNNER_TEMP/syslog-libs"
+          ldd "$binary" | awk '/=> \// {print $3}' | xargs -r cp -Lt "$RUNNER_TEMP/syslog-libs"
+          docker network create "$VECTOR_NETWORK"
+          docker volume create syslog_logs
+          trap 'docker compose down; docker volume rm syslog_logs; docker network rm "$VECTOR_NETWORK"' EXIT
+          docker compose up -d
+          docker compose ps
+          docker run --rm --network "$VECTOR_NETWORK" \
+            -v "$binary:/syslog-tests:ro" \
+            -v "$RUNNER_TEMP/syslog-libs:/syslog-libs:ro" \
+            -v "$PWD/tests/data/ca/intermediate_server/certs:/tests/data/ca/intermediate_server/certs:ro" \
+            -v syslog_logs:/syslog_logs:ro \
+            -e LD_LIBRARY_PATH=/syslog-libs \
+            ubuntu:24.04 /syslog-tests sinks::syslog::integration_tests:: --test-threads=1
       - name: Check sink formatting
         if: always()
         run: rustfmt --edition 2024 --check src/sinks/syslog.rs
