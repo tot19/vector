@@ -21,62 +21,32 @@ jobs:
       - name: Check out the fix under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: f193d79603f1565b2b4bea1585483c84d223fe80
+          ref: 1be0f7395fc23e5b68256bd416f5587c8b799566
           persist-credentials: false
 
-      - name: Check provider registration and event delivery
-        shell: powershell
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Prepare the Windows build environment
+        run: .\scripts\environment\bootstrap-windows-2025.ps1
+
+      - name: Verify task and opcode labels on a live Event Log provider
+        id: regression
+        shell: pwsh
         run: |
-          $root = (Resolve-Path tests/integration/windows-event-log).Path
-          $name = "Vector-Metadata-Test-$([guid]::NewGuid())"
-          $dir = New-Item -Path (Join-Path $env:ProgramFiles $name) -ItemType Directory
-          Push-Location $dir.FullName
-          try {
-            $manifest = Get-Content -Raw "$root\metadata.man"
-            $manifest = $manifest.Replace('        <events>', '        <templates><template tid="Fields"><data name="Text" inType="win:UnicodeString"/></template></templates><events>').Replace('<event value=', '<event template="Fields" value=')
-            Set-Content metadata.man $manifest -Encoding UTF8
-            $code = Get-Content -Raw "$root\metadata.ps1"
-            $code = $code.Replace('New-WinEvent -ProviderName $Provider -Id $id','New-WinEvent -ProviderName $Provider -Id $id -Payload "Native test"')
-            Set-Content metadata.ps1 $code -Encoding UTF8
-            & .\metadata.ps1 -Provider $name
-            try {
-              function Test-Records {
-                Start-Sleep -Seconds 3
-                $events = @(Get-WinEvent -LogName "$name/Operational" -Oldest -ErrorAction SilentlyContinue)
-                Write-Output "Stored $($events.Count) records"
-                $events | Format-Table Id,Task,Opcode,Message
-              }
-              Test-Records
-              $metadata = Get-WinEvent -ListProvider $name
-              $writer = [System.Diagnostics.Eventing.EventProvider]::new($metadata.Id)
-              try {
-                foreach ($id in 101,102,103,101) {
-                  $event = $metadata.Events | Where-Object Id -eq $id
-                  $descriptor = [System.Diagnostics.Eventing.EventDescriptor]::new($id,0,16,4,$event.Opcode.Value,$event.Task.Value,[long]::MinValue)
-                  $writer.WriteEvent([ref]$descriptor,[object[]]@('Descriptor'))
-                }
-                Test-Records
-                wevtutil.exe sl "$name/Operational" /e:false
-                wevtutil.exe sl "$name/Operational" /e:true
-                foreach ($id in 101,102,103,101) {
-                  $event = $metadata.Events | Where-Object Id -eq $id
-                  $descriptor = [System.Diagnostics.Eventing.EventDescriptor]::new($id,0,16,4,$event.Opcode.Value,$event.Task.Value,[long]::MinValue)
-                  $writer.WriteEvent([ref]$descriptor,[object[]]@('Reopened'))
-                }
-                Test-Records
-              } finally {
-                $writer.Dispose()
-                $metadata.Dispose()
-              }
-              wevtutil.exe gli "$name/Operational"
-              $events = Get-WinEvent -LogName "$name/Operational" -Oldest
-              $events | ForEach-Object { $_.ToXml() }
-              if ($events.Count -lt 4) { throw 'Missing events' }
-            } finally {
-              wevtutil.exe um fixture.man
-              if ($LASTEXITCODE) { throw 'Unregistration failed' }
-            }
-          } finally {
-            Pop-Location
-            Remove-Item -LiteralPath $dir.FullName -Recurse -Force
+          $fixture = 'sources::windows_event_log::integration_tests::test_metadata_names_follow_each_event'
+          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests $fixture -- --exact --nocapture |
+            Tee-Object -Variable report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (($report -join "`n") -notmatch 'test result: ok\. 1 passed; 0 failed') {
+            throw 'The native metadata regression did not run and pass.'
           }
+
+      - name: Run the remaining Windows Event Log unit and integration tests
+        if: ${{ !cancelled() && steps.regression.outcome != 'skipped' }}
+        run: >-
+          cargo test --locked -p vector --lib --no-default-features
+          --features sources-windows_event_log-integration-tests
+          windows_event_log:: -- --test-threads=2
+          --skip integration_tests::test_metadata_names_follow_each_event
