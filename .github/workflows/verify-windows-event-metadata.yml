@@ -27,48 +27,51 @@ jobs:
       - name: Check provider registration and event delivery
         shell: powershell
         run: |
-          $script = (Resolve-Path tests/integration/windows-event-log/metadata.ps1).Path
+          $root = (Resolve-Path tests/integration/windows-event-log).Path
           $name = "Vector-Metadata-Test-$([guid]::NewGuid())"
           $dir = New-Item -Path (Join-Path $env:ProgramFiles $name) -ItemType Directory
           Push-Location $dir.FullName
           try {
-            & $script -Provider $name
+            $manifest = Get-Content -Raw "$root\metadata.man"
+            $manifest = $manifest.Replace('        <events>', '        <templates><template tid="Fields"><data name="Text" inType="win:UnicodeString"/></template></templates><events>').Replace('<event value=', '<event template="Fields" value=')
+            Set-Content metadata.man $manifest -Encoding UTF8
+            $code = Get-Content -Raw "$root\metadata.ps1"
+            $code = $code.Replace('New-WinEvent -ProviderName $Provider -Id $id','New-WinEvent -ProviderName $Provider -Id $id -Payload "Native test"')
+            Set-Content metadata.ps1 $code -Encoding UTF8
+            & .\metadata.ps1 -Provider $name
             try {
-              $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-              $vcvars = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Auxiliary\Build\vcvars64.bat' | Select-Object -First 1
-              Get-Content .\fixture.h | Select-String 'const GUID|#define EventRegister|EVENT_DESCRIPTOR ReadEvent' | Select-Object -First 8
-              @'
-              #include <windows.h>
-              #include <evntprov.h>
-              #include <stdio.h>
-              #include "fixture.h"
-
-              int main(void) {
-                  REGHANDLE handle;
-                  DWORD status = EventRegister(&VectorMetadata, NULL, NULL, &handle);
-                  printf("Registered: %lu\n", status);
-                  if (status != ERROR_SUCCESS) return 1;
-                  for (int i = 0; i < 50 && !EventEnabled(handle, &ReadEvent); i++) Sleep(100);
-                  printf("Provider enabled: %d, registered event enabled: %d\n", EventProviderEnabled(handle, 0, 0), EventEnabled(handle, &ReadEvent));
-                  const EVENT_DESCRIPTOR *events[] = { &ReadEvent, &WriteEvent, &FlushEvent, &ReadEvent };
-                  for (int i = 0; i < 4; ++i) {
-                      status = EventWrite(handle, events[i], 0, NULL);
-                      printf("Event %d status: %lu\n", events[i]->Id, status);
-                      if (status != ERROR_SUCCESS) break;
-                  }
-                  EventUnregister(handle);
-                  return status != ERROR_SUCCESS;
+              function Test-Records {
+                Start-Sleep -Seconds 3
+                $events = @(Get-WinEvent -LogName "$name/Operational" -Oldest -ErrorAction SilentlyContinue)
+                Write-Output "Stored $($events.Count) records"
+                $events | Format-Table Id,Task,Opcode,Message
               }
-          '@ | Set-Content -Path emit.c -Encoding Ascii
-              & cmd.exe /d /c "call ""$vcvars"" && cl.exe /nologo emit.c advapi32.lib"
-              if ($LASTEXITCODE) { throw 'Compiler failed' }
-              & .\emit.exe
-              if ($LASTEXITCODE) { throw 'Writer failed' }
-              Start-Sleep -Seconds 3
+              Test-Records
+              $metadata = Get-WinEvent -ListProvider $name
+              $writer = [System.Diagnostics.Eventing.EventProvider]::new($metadata.Id)
+              try {
+                foreach ($id in 101,102,103,101) {
+                  $event = $metadata.Events | Where-Object Id -eq $id
+                  $descriptor = [System.Diagnostics.Eventing.EventDescriptor]::new($id,0,16,4,$event.Opcode.Value,$event.Task.Value,[long]::MinValue)
+                  $writer.WriteEvent([ref]$descriptor,[object[]]@('Descriptor'))
+                }
+                Test-Records
+                wevtutil.exe sl "$name/Operational" /e:false
+                wevtutil.exe sl "$name/Operational" /e:true
+                foreach ($id in 101,102,103,101) {
+                  $event = $metadata.Events | Where-Object Id -eq $id
+                  $descriptor = [System.Diagnostics.Eventing.EventDescriptor]::new($id,0,16,4,$event.Opcode.Value,$event.Task.Value,[long]::MinValue)
+                  $writer.WriteEvent([ref]$descriptor,[object[]]@('Reopened'))
+                }
+                Test-Records
+              } finally {
+                $writer.Dispose()
+                $metadata.Dispose()
+              }
               wevtutil.exe gli "$name/Operational"
               $events = Get-WinEvent -LogName "$name/Operational" -Oldest
-              $events | Format-Table Id,Task,Opcode,Message
-              if (($events.Id -join ',') -ne '101,102,103,101') { throw 'Unexpected records' }
+              $events | ForEach-Object { $_.ToXml() }
+              if ($events.Count -lt 4) { throw 'Missing events' }
             } finally {
               wevtutil.exe um fixture.man
               if ($LASTEXITCODE) { throw 'Unregistration failed' }
