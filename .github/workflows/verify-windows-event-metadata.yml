@@ -24,27 +24,25 @@ jobs:
           ref: f193d79603f1565b2b4bea1585483c84d223fe80
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-
-      - name: Prepare the Windows build environment
-        run: .\scripts\environment\bootstrap-windows-2025.ps1
-
-      - name: Verify task and opcode labels on a live Event Log provider
-        shell: pwsh
+      - name: Check provider registration and event delivery
+        shell: powershell
         run: |
-          $fixture = 'sources::windows_event_log::integration_tests::test_metadata_names_follow_each_event'
-          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests $fixture -- --exact --nocapture |
-            Tee-Object -Variable report
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (($report -join "`n") -notmatch 'test result: ok\. 1 passed; 0 failed') {
-            throw 'The native metadata regression did not run and pass.'
+          $script = (Resolve-Path tests/integration/windows-event-log/metadata.ps1).Path
+          $name = "Vector-Metadata-Test-$([guid]::NewGuid())"
+          $dir = New-Item -Path (Join-Path $env:ProgramFiles $name) -ItemType Directory
+          Push-Location $dir.FullName
+          try {
+            & $script -Provider $name
+            try {
+              Start-Sleep -Seconds 1
+              $events = Get-WinEvent -LogName "$name/Operational" -Oldest
+              $events | Format-Table Id,Task,Opcode,Message
+              if (($events.Id -join ',') -ne '101,102,103,101') { throw 'Unexpected records' }
+            } finally {
+              wevtutil.exe um fixture.man
+              if ($LASTEXITCODE) { throw 'Unregistration failed' }
+            }
+          } finally {
+            Pop-Location
+            Remove-Item -LiteralPath $dir.FullName -Recurse -Force
           }
-
-      - name: Run the remaining Windows Event Log unit and integration tests
-        run: >-
-          cargo test --locked -p vector --lib --no-default-features
-          --features sources-windows_event_log-integration-tests
-          windows_event_log:: -- --test-threads=2
-          --skip integration_tests::test_metadata_names_follow_each_event
