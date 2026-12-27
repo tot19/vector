@@ -34,23 +34,38 @@ jobs:
           try {
             & $script -Provider $name
             try {
-              $metadata = Get-WinEvent -ListProvider $name
-              $writer = [System.Diagnostics.Eventing.EventProvider]::new($metadata.Id)
-              try {
-                  foreach ($id in 101, 102, 103, 101) {
-                      $event = $metadata.Events | Where-Object Id -eq $id
-                      $descriptor = [System.Diagnostics.Eventing.EventDescriptor]::new(
-                          $id, $event.Version, 16, $event.Level.Value, $event.Opcode.Value,
-                          $event.Task.Value, [long]::MinValue)
-                      if (!$writer.WriteEvent([ref]$descriptor, [object[]]@())) {
-                          throw "Could not write event $id"
-                      }
+              $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+              $vcvars = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Auxiliary\Build\vcvars64.bat' | Select-Object -First 1
+              Get-Content .\fixture.h | Select-String 'const GUID|#define EventRegister|EVENT_DESCRIPTOR ReadEvent' | Select-Object -First 8
+              @'
+              #include <windows.h>
+              #include <evntprov.h>
+              #include <stdio.h>
+              #include "fixture.h"
+
+              int main(void) {
+                  REGHANDLE handle;
+                  DWORD status = EventRegister(&VectorMetadata, NULL, NULL, &handle);
+                  printf("Registered: %lu\n", status);
+                  if (status != ERROR_SUCCESS) return 1;
+                  for (int i = 0; i < 50 && !EventEnabled(handle, &ReadEvent); i++) Sleep(100);
+                  printf("Provider enabled: %d, registered event enabled: %d\n", EventProviderEnabled(handle, 0, 0), EventEnabled(handle, &ReadEvent));
+                  const EVENT_DESCRIPTOR *events[] = { &ReadEvent, &WriteEvent, &FlushEvent, &ReadEvent };
+                  for (int i = 0; i < 4; ++i) {
+                      status = EventWrite(handle, events[i], 0, NULL);
+                      printf("Event %d status: %lu\n", events[i]->Id, status);
+                      if (status != ERROR_SUCCESS) break;
                   }
-              } finally {
-                  $writer.Dispose()
-                  $metadata.Dispose()
+                  EventUnregister(handle);
+                  return status != ERROR_SUCCESS;
               }
-              Start-Sleep -Seconds 1
+              '@ | Set-Content -Path emit.c -Encoding Ascii
+              & cmd.exe /d /c "call ""$vcvars"" && cl.exe /nologo emit.c advapi32.lib"
+              if ($LASTEXITCODE) { throw 'Compiler failed' }
+              & .\emit.exe
+              if ($LASTEXITCODE) { throw 'Writer failed' }
+              Start-Sleep -Seconds 3
+              wevtutil.exe gli "$name/Operational"
               $events = Get-WinEvent -LogName "$name/Operational" -Oldest
               $events | Format-Table Id,Task,Opcode,Message
               if (($events.Id -join ',') -ne '101,102,103,101') { throw 'Unexpected records' }
