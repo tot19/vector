@@ -205,16 +205,14 @@ impl<'a> ConfigDecanter<'a> {
     }
 
     fn source_structured_data(&self) -> Option<&Value> {
-        if self.use_source_structured_data
-            && matches!(
-                self.log.get(metadata_path!("vector", "source_type")),
-                Some(Value::Bytes(source)) if source == "syslog"
-            )
-        {
-            self.log.get(metadata_path!("syslog", "structured_data"))
-        } else {
-            None
+        if !self.use_source_structured_data {
+            return None;
         }
+        let source = self.log.get(metadata_path!("vector", "source_type"))?;
+        if source.as_bytes()? != "syslog" {
+            return None;
+        }
+        self.log.get(metadata_path!("syslog", "structured_data"))
     }
 
     fn get_timestamp(&self) -> DateTime<Utc> {
@@ -1631,6 +1629,11 @@ mod tests {
         assert!(!has_data(&log, SyslogRFC::Rfc5424));
         log.insert(metadata_path!("vector", "source_type"), "syslog");
         assert!(!has_data(&log, SyslogRFC::Rfc3164));
+        assert!(has_data(&log, SyslogRFC::Rfc5424));
+        log.insert(
+            metadata_path!("vector", "source_type"),
+            Value::Bytes(bytes::Bytes::from_static(b"syslog")),
+        );
         assert!(has_data(&log, SyslogRFC::Rfc5424));
     }
 
