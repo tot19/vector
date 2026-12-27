@@ -70,9 +70,7 @@ fn syslog_ng_tcp_octet_address() -> String {
 }
 
 fn syslog_log_dir() -> PathBuf {
-    std::env::var_os("SYSLOG_LOG_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/syslog_logs"))
+    std::env::var_os("SYSLOG_LOG_DIR").map_or_else(|| PathBuf::from("/syslog_logs"), PathBuf::from)
 }
 
 fn log_event(message: &str, facility: &str, severity: &str) -> Event {
@@ -316,7 +314,7 @@ async fn tcp_octet_counting_rfc5424_reaches_rsyslog() {
     assert_received_syslog(&record, 146, &message);
 }
 
-/// Verifies that configured header paths and the structured_data field
+/// Verifies that configured header paths and the `structured_data` field
 /// are routed through the encoder and arrive intact at rsyslog.
 /// This catches regressions in the field-path plumbing inside `decant_config`
 /// or its inputs, which the codec-only unit tests can't see.

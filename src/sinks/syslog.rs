@@ -164,7 +164,7 @@ struct OctetCountingEncoder;
 impl tokio_util::codec::Encoder<()> for OctetCountingEncoder {
     type Error = BoxedFramingError;
 
-    fn encode(&mut self, _: (), buffer: &mut BytesMut) -> Result<(), Self::Error> {
+    fn encode(&mut self, (): (), buffer: &mut BytesMut) -> Result<(), Self::Error> {
         use std::fmt::Write;
 
         // The buffer holds exactly one serialized message; prepend its byte
@@ -536,7 +536,7 @@ mod tests {
         );
     }
 
-    /// Verifies that custom syslog field paths (app_name, facility) are
+    /// Verifies that custom syslog field paths (`app_name`, `facility`) are
     /// correctly wired through to the serializer output.
     #[tokio::test]
     async fn tcp_syslog_custom_fields() {
@@ -1029,10 +1029,12 @@ mod tests {
             .expect("syslog sink did not reconnect after the TCP peer closed");
 
         sink_handle.await.unwrap();
-        let received = receiver.await;
+        let second_peer_lines = receiver.await;
         let last = lines.last().unwrap();
         assert!(
-            received.iter().any(|line| line.ends_with(last.as_str())),
+            second_peer_lines
+                .iter()
+                .any(|line| line.ends_with(last.as_str())),
             "the second peer did not receive the final message"
         );
     }
