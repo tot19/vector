@@ -179,7 +179,7 @@ impl<'a> ConfigDecanter<'a> {
                 }
                 None
             }
-            SyslogRFC::Rfc5424 => Some(StructuredData::from(fields.clone())),
+            SyslogRFC::Rfc5424 => Some(StructuredData::from(fields)),
         }
     }
 
@@ -611,7 +611,7 @@ impl SyslogMessage {
                 result.push(' ');
 
                 match &self.structured_data {
-                    Some(sd) => result.push_str(&sd.encode()),
+                    Some(sd) => sd.write_to(&mut result),
                     None => result.push_str(NIL_VALUE),
                 }
 
@@ -677,42 +677,44 @@ struct StructuredData {
 }
 
 impl StructuredData {
-    fn encode(&self) -> String {
+    fn write_to(&self, output: &mut String) {
         if self.elements.is_empty() {
-            NIL_VALUE.to_string()
-        } else {
-            self.elements
-                .iter()
-                .fold(String::new(), |mut acc, (sd_id, sd_params)| {
-                    acc.push('[');
-                    acc.push_str(sd_id);
-                    for (key, value) in sd_params {
-                        acc.push(' ');
-                        acc.push_str(key);
-                        acc.push_str("=\"");
-                        acc.push_str(&escape_sd_value(value));
-                        acc.push('"');
-                    }
-                    acc.push(']');
-                    acc
-                })
+            output.push_str(NIL_VALUE);
+            return;
+        }
+
+        for (sd_id, params) in &self.elements {
+            output.push('[');
+            output.push_str(sd_id);
+            for (key, value) in params {
+                output.push(' ');
+                output.push_str(key);
+                output.push_str("=\"");
+                output.push_str(&escape_sd_value(value));
+                output.push('"');
+            }
+            output.push(']');
         }
     }
 }
 
-impl From<ObjectMap> for StructuredData {
-    fn from(mut fields: ObjectMap) -> Self {
+impl From<&ObjectMap> for StructuredData {
+    fn from(fields: &ObjectMap) -> Self {
         let mut elements = SdFields::default();
+        let mut pending = Vec::new();
 
-        // Insert literal IDs first. A shortened or sanitized name must never
-        // take another element's ID, even if it sorts before the original.
-        for (id, value) in fields.extract_if(|id, _| is_valid_sd_name(id)) {
-            elements.values.insert(id.into(), sd_params(value));
+        // Reserve literal IDs before assigning aliases. Borrow the input so
+        // we only copy the keys and values retained in the output.
+        for (id, value) in fields {
+            if is_valid_sd_name(id) {
+                elements.values.insert(id.as_str().to_owned(), sd_params(value));
+            } else {
+                pending.push((id, value));
+            }
         }
 
-        for (sd_id, value) in fields {
-            let sd_id_str: String = sd_id.into();
-            let (local, enterprise) = split_sd_id(&sd_id_str);
+        for (id, value) in pending {
+            let (local, enterprise) = split_sd_id(id);
             let Some(name) = sanitize_sd_name(local) else {
                 debug!("Dropping structured-data element whose SD-ID is empty after sanitization.");
                 continue;
@@ -727,19 +729,24 @@ impl From<ObjectMap> for StructuredData {
     }
 }
 
-fn sd_params(value: Value) -> BTreeMap<String, String> {
-    let Value::Object(mut obj) = value else {
+fn sd_params(value: &Value) -> BTreeMap<String, String> {
+    let Value::Object(obj) = value else {
         return BTreeMap::from([("value".to_owned(), value.to_string_lossy().into_owned())]);
     };
 
     // Literal parameters also take priority over flattened paths and aliases.
     let mut params = SdFields::default();
-    for (key, value) in obj.extract_if(|key, value| {
-        !matches!(value, Value::Object(_)) && is_valid_sd_name(key)
-    }) {
-        params.values.insert(key.into(), sd_param_value(&value));
+    let mut pending = Vec::new();
+    for (key, value) in obj {
+        if !matches!(value, Value::Object(_)) && is_valid_sd_name(key) {
+            params.values.insert(key.as_str().to_owned(), sd_param_value(value));
+        } else {
+            pending.push((key, value));
+        }
     }
-    flatten_object(obj, "", &mut params);
+    for (key, value) in pending {
+        flatten_param(key, value, "", &mut params);
+    }
     params.values
 }
 
@@ -750,24 +757,17 @@ fn sd_param_value(value: &Value) -> String {
     }
 }
 
-/// Flatten nested objects using dotted parameter names.
-fn flatten_object(obj: ObjectMap, prefix: &str, result: &mut SdFields<String>) {
-    for (key, value) in obj {
-        let key_str: String = key.into();
-        let Some(sanitized_key) = sanitize_sd_name(&key_str) else {
-            // An unnamed object contributes no path segment, but its children
-            // can still have valid names. Unnamed leaves cannot be encoded.
-            if let Value::Object(nested) = value {
-                flatten_object(nested, prefix, result);
-            }
-            continue;
-        };
-
-        let full_key = join_sd_name(prefix, sanitized_key);
-        match value {
-            Value::Object(nested) => flatten_object(nested, &full_key, result),
-            leaf => result.insert(full_key, "", sd_param_value(&leaf)),
+fn flatten_param(key: &str, value: &Value, prefix: &str, result: &mut SdFields<String>) {
+    let name = sanitize_sd_name(key).map(|leaf| join_sd_name(prefix, leaf));
+    if let Value::Object(children) = value {
+        // An unnamed object contributes no path segment, but its children
+        // can still have valid names. Unnamed leaves cannot be encoded.
+        let prefix = name.as_deref().unwrap_or(prefix);
+        for (key, child) in children {
+            flatten_param(key, child, prefix, result);
         }
+    } else if let Some(name) = name {
+        result.insert(name, "", sd_param_value(value));
     }
 }
 
@@ -990,7 +990,7 @@ mod tests {
         let decanter = ConfigDecanter::new(&log);
         assert!(decanter.get_structured_data(&SyslogRFC::Rfc3164).is_none());
         let data = decanter.get_structured_data(&SyslogRFC::Rfc5424).unwrap();
-        assert_eq!(data.encode(), r#"[metrics retries="3"]"#);
+        assert_eq!(data.elements["metrics"]["retries"], "3");
     }
 
     #[test]

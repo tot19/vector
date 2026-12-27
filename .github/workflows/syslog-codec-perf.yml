@@ -24,20 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Prepare runner
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "$BASELINE"
+          git merge-base --is-ancestor "$BASELINE" HEAD
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends protobuf-compiler libssl-dev pkg-config cmake libclang-dev
           rustc -Vv
           cargo -V
           lscpu
-      - name: Check formatting on the measured Rust sources
-        continue-on-error: true
-        run: rustfmt --edition 2024 --check "$CODEC" lib/codecs/benches/syslog.rs
       - name: Test both revisions and compare on one machine
         shell: bash
         run: |
@@ -56,3 +53,29 @@ jobs:
           test_codec
           bench_codec --baseline before
           git diff --exit-code -- "$CODEC"
+      - name: Check measured Rust sources
+        if: always()
+        run: rustfmt --edition 2024 --check "$CODEC" lib/codecs/benches/syslog.rs
+      - name: Check the codec library and benchmark with Clippy
+        run: cargo clippy --locked --release -p codecs --features syslog --lib --bench syslog
+
+  sink-tests:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends protobuf-compiler libssl-dev pkg-config cmake libclang-dev libsasl2-dev
+      - name: Run sink tests
+        run: cargo test --locked -p vector --no-default-features --features sinks-syslog --lib sinks::syslog
+      - name: Check sink formatting
+        if: always()
+        run: rustfmt --edition 2024 --check src/sinks/syslog.rs

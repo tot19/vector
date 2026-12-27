@@ -8,13 +8,17 @@ use codecs::{SyslogSerializer, SyslogSerializerConfig};
 use criterion::{BatchSize, BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
 use tokio_util::codec::Encoder;
 use vector_core::event::{Event, LogEvent, ObjectMap, Value};
-use vrl::event_path;
+use vrl::{event_path, value};
 
-fn fixture(parameters: usize) -> (Event, String) {
+fn base_log() -> LogEvent {
     let mut log = LogEvent::from_str_legacy("request completed");
     log.insert(event_path!("timestamp"), DateTime::<Utc>::UNIX_EPOCH);
     log.insert(event_path!("host"), "host.example");
+    log
+}
 
+fn fixture(parameters: usize) -> (Event, String) {
+    let mut log = base_log();
     let mut expected = String::new();
     if parameters == 0 {
         expected.push('-');
@@ -35,6 +39,22 @@ fn fixture(parameters: usize) -> (Event, String) {
     (Event::Log(log), expected)
 }
 
+fn mixed_fixture() -> (Event, String) {
+    let mut log = base_log();
+    log.insert(
+        event_path!("structured_data"),
+        value!({
+            "request@32473": {
+                "session": {"id": "A"},
+                "label": "a]b",
+                "two words": "x"
+            }
+        }),
+    );
+    let expected = r#"[request@32473 label="a\]b" session.id="A" two_words="x"]"#;
+    (Event::Log(log), expected.to_owned())
+}
+
 fn encode(serializer: &mut SyslogSerializer, event: Event) -> BytesMut {
     let mut bytes = BytesMut::new();
     serializer.encode(event, &mut bytes).expect("encode syslog");
@@ -44,8 +64,12 @@ fn encode(serializer: &mut SyslogSerializer, event: Event) -> BytesMut {
 fn syslog(c: &mut Criterion) {
     let mut group = c.benchmark_group("syslog_encode");
     group.throughput(Throughput::Elements(1));
-    for parameters in [0, 8, 128] {
-        let (input, sd) = fixture(parameters);
+    for (case, (input, sd)) in [
+        ("0", fixture(0)),
+        ("8", fixture(8)),
+        ("128", fixture(128)),
+        ("mixed", mixed_fixture()),
+    ] {
         for rfc in ["rfc3164", "rfc5424"] {
             let config = format!("syslog.rfc = \"{rfc}\"");
             let mut serializer = toml::from_str::<SyslogSerializerConfig>(&config)
@@ -62,7 +86,7 @@ fn syslog(c: &mut Criterion) {
 
             // Build and clone the fixture outside the timer. Each timed call
             // receives an event and a fresh output buffer as in the TCP sink.
-            let id = BenchmarkId::new(rfc, parameters);
+            let id = BenchmarkId::new(rfc, case);
             group.bench_with_input(id, &input, |b, event| {
                 b.iter_batched(
                     || event.clone(),
