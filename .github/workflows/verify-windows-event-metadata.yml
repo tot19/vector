@@ -1,0 +1,50 @@
+name: Verify Windows event metadata
+
+on:
+  push:
+    branches: [ci/windows-event-metadata-f193d79]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    if: github.repository == 'tot19/vector'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_BUILD_JOBS: "3"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the fix under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: f193d79603f1565b2b4bea1585483c84d223fe80
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Prepare the Windows build environment
+        run: .\scripts\environment\bootstrap-windows-2025.ps1
+
+      - name: Verify task and opcode labels on a live Event Log provider
+        shell: pwsh
+        run: |
+          $fixture = 'sources::windows_event_log::integration_tests::test_metadata_names_follow_each_event'
+          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests $fixture -- --exact --nocapture |
+            Tee-Object -Variable report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (($report -join "`n") -notmatch 'test result: ok\. 1 passed; 0 failed') {
+            throw 'The native metadata regression did not run and pass.'
+          }
+
+      - name: Run the remaining Windows Event Log unit and integration tests
+        run: >-
+          cargo test --locked -p vector --lib --no-default-features
+          --features sources-windows_event_log-integration-tests
+          windows_event_log:: -- --test-threads=2
+          --skip integration_tests::test_metadata_names_follow_each_event
