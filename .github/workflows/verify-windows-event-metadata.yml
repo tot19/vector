@@ -59,7 +59,7 @@ jobs:
                   EventUnregister(handle);
                   return status != ERROR_SUCCESS;
               }
-              '@ | Set-Content -Path emit.c -Encoding Ascii
+          '@ | Set-Content -Path emit.c -Encoding Ascii
               & cmd.exe /d /c "call ""$vcvars"" && cl.exe /nologo emit.c advapi32.lib"
               if ($LASTEXITCODE) { throw 'Compiler failed' }
               & .\emit.exe
