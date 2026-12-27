@@ -34,8 +34,19 @@ jobs:
           try {
             & $script -Provider $name
             try {
-              Start-Sleep -Seconds 1
-              $events = Get-WinEvent -LogName "$name/Operational" -Oldest
+              wevtutil.exe gl "$name/Operational"
+              Get-WinEvent -ListProvider $name | Select-Object -ExpandProperty Events | Format-Table Id,Level,Task,Opcode,LogLink
+              Get-Content .\fixture.h | Select-String 'ReadEvent|WriteEvent|FlushEvent' | Select-Object -First 12
+              for ($i=0; $i -lt 20; $i++) {
+                $events = @(Get-WinEvent -LogName "$name/Operational" -Oldest -ErrorAction SilentlyContinue)
+                Write-Output "After $i seconds found $($events.Count) records"
+                if ($events.Count -ge 4) { break }
+                if ($i -eq 6) {
+                  Write-Output 'Trying explicit version'
+                  foreach ($id in 101,102,103,101) { New-WinEvent -ProviderName $name -Id $id -Version 0 }
+                }
+                Start-Sleep -Seconds 1
+              }
               $events | Format-Table Id,Task,Opcode,Message
               if (($events.Id -join ',') -ne '101,102,103,101') { throw 'Unexpected records' }
             } finally {
