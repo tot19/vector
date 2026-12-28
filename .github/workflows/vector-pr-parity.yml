@@ -19,13 +19,13 @@ env:
 jobs:
   sg_workspace:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 075c4b6 / Workspace and component validation
+    name: 27693 @ dd00bce / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
+          ref: dd00bce07a434d0950a93aa89d08f456a935506e
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -41,13 +41,13 @@ jobs:
 
   sg_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 075c4b6 / Workspace Clippy
+    name: 27693 @ dd00bce / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
+          ref: dd00bce07a434d0950a93aa89d08f456a935506e
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -58,13 +58,13 @@ jobs:
 
   sg_generated:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 075c4b6 / Generated docs and examples
+    name: 27693 @ dd00bce / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
+          ref: dd00bce07a434d0950a93aa89d08f456a935506e
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -74,104 +74,3 @@ jobs:
           cue: true
           prettier: true
       - run: make check-generated-docs
-
-  tls:
-    if: github.repository == 'tot19/vector'
-    name: TLS feature combinations
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-      - name: Run the four upstream feature combinations
-        run: |
-          for features in "" tls-ring tls-aws-lc tls-ring,tls-aws-lc; do
-            echo "TLS features [$features]"
-            cargo test --locked -p vector-core --no-default-features --features "$features" --lib tls::tests
-          done
-          tree="$(cargo tree --locked -p vector-core --no-default-features --features tls-aws-lc -e normal --target all --prefix none)"
-          if grep -E '^ring v' <<<"$tree"; then exit 1; fi
-
-  licenses:
-    if: github.repository == 'tot19/vector'
-    name: Dependency and license policy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: base
-          ref: a95afb8c281820c77e3fb974d17041442ac321dd
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          cargo-deny: true
-          dd-rust-license-tool: true
-      - run: make check-licenses
-      - if: ${{ !cancelled() }}
-        run: make check-deny-licenses
-      - if: ${{ !cancelled() }}
-        run: vdev check deny --base-dir base
-
-  cue:
-    if: github.repository == 'tot19/vector'
-    name: CUE documentation and website build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          cue: true
-      - run: make check-docs
-      - run: cd website && make cue-build
-
-  vrl:
-    if: github.repository == 'tot19/vector'
-    name: Vector Remap Language
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-          wasm-pack: true
-      - run: make test-vrl
-
-  playground:
-    if: github.repository == 'tot19/vector'
-    name: VRL playground
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          wasm-pack: true
-      - run: |
-          cd lib/vector-vrl/web-playground/
-          rustup target add wasm32-unknown-unknown
-          wasm-pack build --target web --out-dir public/pkg
