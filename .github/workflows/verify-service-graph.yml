@@ -21,7 +21,7 @@ jobs:
       - name: Check out the revision under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
+          ref: 36854fbde82ff0b77df79ecea40cc8f27ada2ee2
           persist-credentials: false
 
       - name: Install the Vector build dependencies
