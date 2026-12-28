@@ -1,0 +1,165 @@
+name: Vector review checks
+on:
+  push:
+    branches: [ci/vector-review-a95afb8]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_BUILD_JOBS: "3"
+  CONTAINER_TOOL: docker
+  VECTOR_LOG: vector=debug
+  VERBOSE: "true"
+  PROFILE: debug
+
+jobs:
+  workspace:
+    if: github.repository == 'tot19/vector'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 27699
+            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+          - pr: 27694
+            commit: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
+          - pr: 27696
+            commit: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+          - pr: 25055
+            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+    name: ${{ matrix.pr }} / Workspace and component validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+          cargo-nextest: true
+      - run: df -h .
+      - name: Run the default workspace with component validation
+        run: make test FEATURES="default,component-validation-tests"
+      - name: Check the dependency lock
+        run: git diff --exit-code -- Cargo.lock
+
+  clippy:
+    if: github.repository == 'tot19/vector'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 27699
+            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+          - pr: 27694
+            commit: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
+          - pr: 27696
+            commit: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+          - pr: 25055
+            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+    name: ${{ matrix.pr }} / Workspace Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+      - run: make check-clippy
+
+  generated:
+    if: github.repository == 'tot19/vector'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 27699
+            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+          - pr: 25055
+            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+    name: ${{ matrix.pr }} / Generated docs and examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+          cue: true
+          prettier: true
+      - run: make check-generated-docs
+
+  cue:
+    if: github.repository == 'tot19/vector'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 27699
+            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+          - pr: 25055
+            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+    name: ${{ matrix.pr }} / CUE documentation and website build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          cue: true
+      - run: make check-docs
+      - run: cd website && make cue-build
+
+  style:
+    if: github.repository == 'tot19/vector'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pr: 27699
+            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+          - pr: 27694
+            commit: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
+          - pr: 27696
+            commit: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+          - pr: 25055
+            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+    name: ${{ matrix.pr }} / Formatting, event and Markdown checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.commit }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          prettier: true
+          vdev: true
+          markdownlint-cli2: true
+      - run: make check-fmt
+      - run: make check-events
+      - run: make check-markdown
