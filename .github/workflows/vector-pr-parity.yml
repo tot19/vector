@@ -19,13 +19,13 @@ env:
 jobs:
   sg_workspace:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ dd00bce / Workspace and component validation
+    name: 27693 @ 0c147c9 / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: dd00bce07a434d0950a93aa89d08f456a935506e
+          ref: 0c147c977c8c9b5f881884bf539c37b12f5d5c28
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -41,13 +41,13 @@ jobs:
 
   sg_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ dd00bce / Workspace Clippy
+    name: 27693 @ 0c147c9 / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: dd00bce07a434d0950a93aa89d08f456a935506e
+          ref: 0c147c977c8c9b5f881884bf539c37b12f5d5c28
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -58,13 +58,13 @@ jobs:
 
   sg_generated:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ dd00bce / Generated docs and examples
+    name: 27693 @ 0c147c9 / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: dd00bce07a434d0950a93aa89d08f456a935506e
+          ref: 0c147c977c8c9b5f881884bf539c37b12f5d5c28
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
