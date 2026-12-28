@@ -24,13 +24,11 @@ jobs:
       matrix:
         include:
           - pr: 27699
-            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
-          - pr: 27694
-            commit: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
-          - pr: 27696
-            commit: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+            commit: a3c59ba750c47b74728f14aa9668b8910ba03b58
+          - pr: 27693
+            commit: 827ebea78eb37d952bc13a0f599f9a316d0d48e9
           - pr: 25055
-            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+            commit: 81c42260ba4385e0168250e9de20cb0a6abdde02
     name: ${{ matrix.pr }} / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
@@ -58,13 +56,11 @@ jobs:
       matrix:
         include:
           - pr: 27699
-            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
-          - pr: 27694
-            commit: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
-          - pr: 27696
-            commit: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+            commit: a3c59ba750c47b74728f14aa9668b8910ba03b58
+          - pr: 27693
+            commit: 827ebea78eb37d952bc13a0f599f9a316d0d48e9
           - pr: 25055
-            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+            commit: 81c42260ba4385e0168250e9de20cb0a6abdde02
     name: ${{ matrix.pr }} / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
@@ -87,9 +83,11 @@ jobs:
       matrix:
         include:
           - pr: 27699
-            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+            commit: a3c59ba750c47b74728f14aa9668b8910ba03b58
+          - pr: 27693
+            commit: 827ebea78eb37d952bc13a0f599f9a316d0d48e9
           - pr: 25055
-            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+            commit: 81c42260ba4385e0168250e9de20cb0a6abdde02
     name: ${{ matrix.pr }} / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
@@ -114,9 +112,11 @@ jobs:
       matrix:
         include:
           - pr: 27699
-            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
+            commit: a3c59ba750c47b74728f14aa9668b8910ba03b58
+          - pr: 27693
+            commit: 827ebea78eb37d952bc13a0f599f9a316d0d48e9
           - pr: 25055
-            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+            commit: 81c42260ba4385e0168250e9de20cb0a6abdde02
     name: ${{ matrix.pr }} / CUE documentation and website build
     runs-on: ubuntu-24.04
     timeout-minutes: 85
@@ -139,13 +139,11 @@ jobs:
       matrix:
         include:
           - pr: 27699
-            commit: 5701845bafbff120264e0cdb9310dc36032f1a5b
-          - pr: 27694
-            commit: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
-          - pr: 27696
-            commit: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+            commit: a3c59ba750c47b74728f14aa9668b8910ba03b58
+          - pr: 27693
+            commit: 827ebea78eb37d952bc13a0f599f9a316d0d48e9
           - pr: 25055
-            commit: 9035e0b2094a02c973331d3c32645b93c3255c83
+            commit: 81c42260ba4385e0168250e9de20cb0a6abdde02
     name: ${{ matrix.pr }} / Formatting, event and Markdown checks
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -163,3 +161,148 @@ jobs:
       - run: make check-fmt
       - run: make check-events
       - run: make check-markdown
+
+  graph:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_BUILD_JOBS: "3"
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Check out the revision under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 827ebea78eb37d952bc13a0f599f9a316d0d48e9
+          persist-credentials: false
+
+      - name: Install the Vector build dependencies
+        run: |
+          sudo bash scripts/environment/install-debian-build-deps.sh
+          bash scripts/environment/install-protoc.sh "$RUNNER_TEMP/protobuf"
+          echo "$RUNNER_TEMP/protobuf" >> "$GITHUB_PATH"
+
+      - name: Check default features and explicit typed trace opt-in
+        run: |
+          cargo tree -p vector --locked -e features -i codecs > default-tree
+          cargo tree -p vector --locked --no-default-features --features transforms-service_graph -e features -i codecs > graph-tree
+          cargo tree -p vector --locked --no-default-features --features transforms-service_graph,typed-trace -e features -i codecs > opt-in-tree
+          if grep -F 'codecs feature "typed-trace"' default-tree graph-tree; then
+            echo "Unexpected change to the default OTLP serializer"
+            exit 1
+          fi
+          grep -F 'codecs feature "typed-trace"' opt-in-tree
+
+      - name: Run the affected library suites including event buffers and OTLP serialization
+        run: >-
+          cargo test --locked -p vector -p vector-common -p vector-core -p opentelemetry-proto -p codecs
+          --no-default-features --features vector/transforms-service_graph
+          --lib -- --test-threads=3
+
+      - name: Check service graph and OTLP code with Clippy
+        run: >-
+          cargo clippy --locked -p vector -p vector-common -p opentelemetry-proto --no-default-features
+          --features vector/transforms-service_graph --lib --tests
+
+  compare:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_PROFILE_BENCH_DEBUG: "0"
+      CARGO_PROFILE_BENCH_LTO: "off"
+      CARGO_PROFILE_BENCH_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_TERM_COLOR: never
+      CODEC: lib/codecs/src/encoding/format/syslog.rs
+      BASELINE: 5dcfea9e145814913d44ab0f158794214f91944c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 12
+          ref: 81c42260ba4385e0168250e9de20cb0a6abdde02
+          persist-credentials: false
+      - name: Prepare runner
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$BASELINE" HEAD
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends protobuf-compiler libssl-dev pkg-config cmake libclang-dev
+          rustc -Vv
+          cargo -V
+          lscpu
+      - name: Test both revisions and compare on one machine
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_codec() {
+            cargo test --locked --release -p codecs --features syslog --lib encoding::format::syslog
+          }
+          bench_codec() {
+            cargo bench --locked -p codecs --features syslog --bench syslog -- \
+              --sample-size 80 --warm-up-time 2 --measurement-time 4 --noplot "$@"
+          }
+          git restore --source="$BASELINE" --worktree -- "$CODEC"
+          test_codec
+          bench_codec --save-baseline before
+          git restore --source=HEAD --worktree -- "$CODEC"
+          test_codec
+          bench_codec --baseline before
+          git diff --exit-code -- "$CODEC"
+      - name: Check measured Rust sources
+        if: always()
+        run: rustfmt --edition 2024 --check "$CODEC" lib/codecs/benches/syslog.rs
+      - name: Check the codec library and benchmark with Clippy
+        if: always()
+        run: cargo clippy --locked --release -p codecs --features syslog --lib --bench syslog
+
+  sink-tests:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 81c42260ba4385e0168250e9de20cb0a6abdde02
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends protobuf-compiler libssl-dev pkg-config cmake libclang-dev libsasl2-dev
+      - name: Run sink tests
+        run: |
+          cargo test --locked -p vector --no-default-features --features syslog-integration-tests --lib sinks::syslog::tests
+      - name: Test against the repository's rsyslog and syslog-ng receivers
+        env:
+          VECTOR_NETWORK: syslog-test
+          CONFIG_VERSION: "2026-02"
+          COMPOSE_FILE: tests/integration/syslog/config/compose.yaml
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$(cargo test --locked -p vector --no-default-features --features syslog-integration-tests --lib --no-run --message-format=json | jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable != null) | .executable')"
+          test -x "$binary"
+          mkdir -p "$RUNNER_TEMP/syslog-libs"
+          ldd "$binary" | awk '/=> \// {print $3}' | xargs -r cp -Lt "$RUNNER_TEMP/syslog-libs"
+          docker network create "$VECTOR_NETWORK"
+          docker volume create syslog_logs
+          trap 'docker compose down; docker volume rm syslog_logs; docker network rm "$VECTOR_NETWORK"' EXIT
+          docker compose up -d
+          docker compose ps
+          docker run --rm --network "$VECTOR_NETWORK" \
+            -v "$binary:/syslog-tests:ro" \
+            -v "$RUNNER_TEMP/syslog-libs:/syslog-libs:ro" \
+            -v "$PWD/tests/data/ca/intermediate_server/certs:/tests/data/ca/intermediate_server/certs:ro" \
+            -v syslog_logs:/syslog_logs:ro \
+            -e LD_LIBRARY_PATH=/syslog-libs \
+            ubuntu:24.04 /syslog-tests sinks::syslog::integration_tests:: --test-threads=1
+      - name: Check sink formatting
+        if: always()
+        run: rustfmt --edition 2024 --check src/sinks/syslog.rs
