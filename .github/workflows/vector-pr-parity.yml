@@ -17,94 +17,15 @@ env:
   PROFILE: debug
 
 jobs:
-  native:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Windows Event Log
-    runs-on: windows-2025
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.14"
-      - run: .\scripts\environment\bootstrap-windows-2025.ps1
-      - name: Run upstream Windows integration target
-        run: make test-integration-windows-event-log
-      - name: Check Windows source tests
-        if: ${{ !cancelled() }}
-        run: >-
-          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests windows_event_log:: -- --skip integration_tests::
-
-  win_workspace:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Workspace and component validation
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-          libsasl2: true
-          cargo-nextest: true
-      - run: df -h .
-      - name: Run the default workspace with component validation
-        run: make test FEATURES="default,component-validation-tests"
-      - name: Check the dependency lock
-        run: git diff --exit-code -- Cargo.lock
-
-  win_clippy:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Workspace Clippy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-          libsasl2: true
-      - run: make check-clippy
-
-  win_generated:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Generated docs and examples
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-          libsasl2: true
-          cue: true
-          prettier: true
-      - run: make check-generated-docs
-
   sg_workspace:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 0e48b10 / Workspace and component validation
+    name: 27693 @ 075c4b6 / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -120,13 +41,13 @@ jobs:
 
   sg_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 0e48b10 / Workspace Clippy
+    name: 27693 @ 075c4b6 / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -137,13 +58,13 @@ jobs:
 
   sg_generated:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 0e48b10 / Generated docs and examples
+    name: 27693 @ 075c4b6 / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -162,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -185,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -210,7 +131,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -227,7 +148,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -244,7 +165,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          ref: 075c4b6726a7156a1737f0db5a8d16b985bfd5e5
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
