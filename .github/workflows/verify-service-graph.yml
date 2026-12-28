@@ -21,7 +21,7 @@ jobs:
       - name: Check out the revision under test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
 
       - name: Install the Vector build dependencies
@@ -43,11 +43,11 @@ jobs:
 
       - name: Run the affected library suites including event buffers and OTLP serialization
         run: >-
-          cargo test --locked -p vector -p vector-core -p opentelemetry-proto -p codecs
+          cargo test --locked -p vector -p vector-common -p vector-core -p opentelemetry-proto -p codecs
           --no-default-features --features vector/transforms-service_graph
           --lib -- --test-threads=3
 
       - name: Check service graph and OTLP code with Clippy
         run: >-
-          cargo clippy --locked -p vector -p opentelemetry-proto --no-default-features
+          cargo clippy --locked -p vector -p vector-common -p opentelemetry-proto --no-default-features
           --features vector/transforms-service_graph --lib --tests
