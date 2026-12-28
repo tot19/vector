@@ -1,0 +1,256 @@
+name: Vector PR checks on fork
+on:
+  push:
+    branches: [ci/vector-pr-checks-27692-27693]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_BUILD_JOBS: "3"
+  CONTAINER_TOOL: docker
+  VECTOR_LOG: vector=debug
+  VERBOSE: "true"
+  PROFILE: debug
+
+jobs:
+  native:
+    if: github.repository == 'tot19/vector'
+    name: 27692 @ 67307b8 / Windows Event Log
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - run: .\scripts\environment\bootstrap-windows-2025.ps1
+      - name: Run upstream Windows integration target
+        run: make test-integration-windows-event-log
+      - name: Check Windows source tests
+        if: ${{ !cancelled() }}
+        run: >-
+          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests windows_event_log:: -- --skip integration_tests::
+
+  win_workspace:
+    if: github.repository == 'tot19/vector'
+    name: 27692 @ 67307b8 / Workspace and component validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+          cargo-nextest: true
+      - run: df -h .
+      - name: Run the default workspace with component validation
+        run: make test FEATURES="default,component-validation-tests"
+      - name: Check the dependency lock
+        run: git diff --exit-code -- Cargo.lock
+
+  win_clippy:
+    if: github.repository == 'tot19/vector'
+    name: 27692 @ 67307b8 / Workspace Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+      - run: make check-clippy
+
+  win_generated:
+    if: github.repository == 'tot19/vector'
+    name: 27692 @ 67307b8 / Generated docs and examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+          cue: true
+          prettier: true
+      - run: make check-generated-docs
+
+  sg_workspace:
+    if: github.repository == 'tot19/vector'
+    name: 27693 @ 0e48b10 / Workspace and component validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+          cargo-nextest: true
+      - run: df -h .
+      - name: Run the default workspace with component validation
+        run: make test FEATURES="default,component-validation-tests"
+      - name: Check the dependency lock
+        run: git diff --exit-code -- Cargo.lock
+
+  sg_clippy:
+    if: github.repository == 'tot19/vector'
+    name: 27693 @ 0e48b10 / Workspace Clippy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+      - run: make check-clippy
+
+  sg_generated:
+    if: github.repository == 'tot19/vector'
+    name: 27693 @ 0e48b10 / Generated docs and examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+          cue: true
+          prettier: true
+      - run: make check-generated-docs
+
+  tls:
+    if: github.repository == 'tot19/vector'
+    name: TLS feature combinations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+      - name: Run the four upstream feature combinations
+        run: |
+          for features in "" tls-ring tls-aws-lc tls-ring,tls-aws-lc; do
+            echo "TLS features [$features]"
+            cargo test --locked -p vector-core --no-default-features --features "$features" --lib tls::tests
+          done
+          tree="$(cargo tree --locked -p vector-core --no-default-features --features tls-aws-lc -e normal --target all --prefix none)"
+          if grep -E '^ring v' <<<"$tree"; then exit 1; fi
+
+  licenses:
+    if: github.repository == 'tot19/vector'
+    name: Dependency and license policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: base
+          ref: a95afb8c281820c77e3fb974d17041442ac321dd
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          cargo-deny: true
+          dd-rust-license-tool: true
+      - run: make check-licenses
+      - if: ${{ !cancelled() }}
+        run: make check-deny-licenses
+      - if: ${{ !cancelled() }}
+        run: vdev check deny --base-dir base
+
+  cue:
+    if: github.repository == 'tot19/vector'
+    name: CUE documentation and website build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          cue: true
+      - run: make check-docs
+      - run: cd website && make cue-build
+
+  vrl:
+    if: github.repository == 'tot19/vector'
+    name: Vector Remap Language
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          wasm-pack: true
+      - run: make test-vrl
+
+  playground:
+    if: github.repository == 'tot19/vector'
+    name: VRL playground
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 0e48b103b5e5a95e93d88cfe3a6c3aaa3ebd095e
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          wasm-pack: true
+      - run: |
+          cd lib/vector-vrl/web-playground/
+          rustup target add wasm32-unknown-unknown
+          wasm-pack build --target web --out-dir public/pkg
