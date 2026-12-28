@@ -1,0 +1,42 @@
+name: Compare Vector hot paths
+on:
+  push:
+    branches: [ci/vector-perf-a95afb8]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.repository == 'tot19/vector'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: statsd
+            head: 383f5184e05b9d5e3fe6b316db6c50031db8ba47
+          - case: octet
+            head: c72d2a00557fb37f48610bbd3b75ede31f97ccaa
+    env:
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_BUILD_JOBS: "3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.head }}
+          path: head
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: true
+          protoc: true
+          libsasl2: true
+      - name: Compare the private methods in their original crate
+        run: bash .github/comparison/run.sh ${{ matrix.case }}
