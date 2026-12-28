@@ -17,62 +17,15 @@ env:
   PROFILE: debug
 
 jobs:
-  native:
+  sg_workspace:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Windows Event Log
-    runs-on: windows-2025
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: "3.14"
-      - run: .\scripts\environment\bootstrap-windows-2025.ps1
-      - name: Run upstream Windows integration target
-        run: make test-integration-windows-event-log
-      - name: Check Windows source tests
-        if: ${{ !cancelled() }}
-        run: >-
-          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests windows_event_log:: -- --skip integration_tests::
-
-      - name: Verify cleanup on a partial manifest import using a stub
-        shell: powershell
-        run: |
-          $script = Join-Path $env:GITHUB_WORKSPACE 'tests/integration/windows-event-log/metadata.ps1'
-          $work = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
-          $global:calls = @()
-          function wevtutil.exe {
-              $global:calls += $args[0]
-              if ($args[0] -eq 'im') { throw 'simulated partial registration' }
-              if ($args[0] -ne 'um') { throw 'unexpected provider command' }
-              $global:LASTEXITCODE = 0
-          }
-          Push-Location $work
-          try {
-              try {
-                  & $script -Provider "Vector-Metadata-Test-$([guid]::NewGuid())"
-                  throw 'fixture should fail'
-              } catch {
-                  if ($_.Exception.Message -notmatch 'simulated partial registration') { throw }
-              }
-              if (($global:calls -join ',') -ne 'im,um') { throw 'missing cleanup' }
-              Write-Host 'Verified cleanup after simulated partial registration.'
-          } finally {
-              Pop-Location
-          }
-
-  win_workspace:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Workspace and component validation
+    name: 27693 @ 9531da7 / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -86,15 +39,15 @@ jobs:
       - name: Check the dependency lock
         run: git diff --exit-code -- Cargo.lock
 
-  win_clippy:
+  sg_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Workspace Clippy
+    name: 27693 @ 9531da7 / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -103,15 +56,15 @@ jobs:
           libsasl2: true
       - run: make check-clippy
 
-  win_generated:
+  sg_generated:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Generated docs and examples
+    name: 27693 @ 9531da7 / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -122,15 +75,15 @@ jobs:
           prettier: true
       - run: make check-generated-docs
 
-  win_tls:
+  sg_tls:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / TLS feature combinations
+    name: 27693 @ 9531da7 / TLS feature combinations
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -145,15 +98,15 @@ jobs:
           tree="$(cargo tree --locked -p vector-core --no-default-features --features tls-aws-lc -e normal --target all --prefix none)"
           if grep -E '^ring v' <<<"$tree"; then exit 1; fi
 
-  win_licenses:
+  sg_licenses:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Dependency and license policy
+    name: 27693 @ 9531da7 / Dependency and license policy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -170,15 +123,15 @@ jobs:
       - if: ${{ !cancelled() }}
         run: vdev check deny --base-dir base
 
-  win_cue:
+  sg_cue:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / CUE documentation and website build
+    name: 27693 @ 9531da7 / CUE documentation and website build
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -187,15 +140,15 @@ jobs:
       - run: make check-docs
       - run: cd website && make cue-build
 
-  win_vrl:
+  sg_vrl:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Vector Remap Language
+    name: 27693 @ 9531da7 / Vector Remap Language
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -204,15 +157,15 @@ jobs:
           wasm-pack: true
       - run: make test-vrl
 
-  win_playground:
+  sg_playground:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / VRL playground
+    name: 27693 @ 9531da7 / VRL playground
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -223,15 +176,15 @@ jobs:
           rustup target add wasm32-unknown-unknown
           wasm-pack build --target web --out-dir public/pkg
 
-  win_style:
+  sg_style:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ c2d21c1 / Formatting, event and Markdown checks
+    name: 27693 @ 9531da7 / Formatting, event and Markdown checks
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
+          ref: 9531da7583c86d0f3c4b25f76f86337cf4dfde0f
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
