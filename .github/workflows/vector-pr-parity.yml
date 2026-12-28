@@ -17,15 +17,36 @@ env:
   PROFILE: debug
 
 jobs:
-  sg_workspace:
+  native:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / Workspace and component validation
+    name: 27692 @ e290b97 / Windows Event Log
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - run: .\scripts\environment\bootstrap-windows-2025.ps1
+      - name: Run upstream Windows integration target
+        run: make test-integration-windows-event-log
+      - name: Check Windows source tests
+        if: ${{ !cancelled() }}
+        run: >-
+          cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests windows_event_log:: -- --skip integration_tests::
+
+  win_workspace:
+    if: github.repository == 'tot19/vector'
+    name: 27692 @ e290b97 / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -39,15 +60,15 @@ jobs:
       - name: Check the dependency lock
         run: git diff --exit-code -- Cargo.lock
 
-  sg_clippy:
+  win_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / Workspace Clippy
+    name: 27692 @ e290b97 / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -56,15 +77,15 @@ jobs:
           libsasl2: true
       - run: make check-clippy
 
-  sg_generated:
+  win_generated:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / Generated docs and examples
+    name: 27692 @ e290b97 / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -75,15 +96,15 @@ jobs:
           prettier: true
       - run: make check-generated-docs
 
-  sg_tls:
+  win_tls:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / TLS feature combinations
+    name: 27692 @ e290b97 / TLS feature combinations
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -98,15 +119,15 @@ jobs:
           tree="$(cargo tree --locked -p vector-core --no-default-features --features tls-aws-lc -e normal --target all --prefix none)"
           if grep -E '^ring v' <<<"$tree"; then exit 1; fi
 
-  sg_licenses:
+  win_licenses:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / Dependency and license policy
+    name: 27692 @ e290b97 / Dependency and license policy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -123,15 +144,15 @@ jobs:
       - if: ${{ !cancelled() }}
         run: vdev check deny --base-dir base
 
-  sg_cue:
+  win_cue:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / CUE documentation and website build
+    name: 27692 @ e290b97 / CUE documentation and website build
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -140,15 +161,15 @@ jobs:
       - run: make check-docs
       - run: cd website && make cue-build
 
-  sg_vrl:
+  win_vrl:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / Vector Remap Language
+    name: 27692 @ e290b97 / Vector Remap Language
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -157,15 +178,15 @@ jobs:
           wasm-pack: true
       - run: make test-vrl
 
-  sg_playground:
+  win_playground:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / VRL playground
+    name: 27692 @ e290b97 / VRL playground
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -176,15 +197,15 @@ jobs:
           rustup target add wasm32-unknown-unknown
           wasm-pack build --target web --out-dir public/pkg
 
-  sg_style:
+  win_style:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ 1d4323a / Formatting, event and Markdown checks
+    name: 27692 @ e290b97 / Formatting, event and Markdown checks
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
+          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
