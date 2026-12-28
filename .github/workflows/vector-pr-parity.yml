@@ -19,13 +19,13 @@ env:
 jobs:
   sg_workspace:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / Workspace and component validation
+    name: 27693 @ 1d4323a / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -41,13 +41,13 @@ jobs:
 
   sg_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / Workspace Clippy
+    name: 27693 @ 1d4323a / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -58,13 +58,13 @@ jobs:
 
   sg_generated:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / Generated docs and examples
+    name: 27693 @ 1d4323a / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -77,13 +77,13 @@ jobs:
 
   sg_tls:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / TLS feature combinations
+    name: 27693 @ 1d4323a / TLS feature combinations
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -100,13 +100,13 @@ jobs:
 
   sg_licenses:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / Dependency and license policy
+    name: 27693 @ 1d4323a / Dependency and license policy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -125,13 +125,13 @@ jobs:
 
   sg_cue:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / CUE documentation and website build
+    name: 27693 @ 1d4323a / CUE documentation and website build
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -142,13 +142,13 @@ jobs:
 
   sg_vrl:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / Vector Remap Language
+    name: 27693 @ 1d4323a / Vector Remap Language
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -159,13 +159,13 @@ jobs:
 
   sg_playground:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / VRL playground
+    name: 27693 @ 1d4323a / VRL playground
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -178,117 +178,13 @@ jobs:
 
   sg_style:
     if: github.repository == 'tot19/vector'
-    name: 27693 @ d675f9d / Formatting, event and Markdown checks
+    name: 27693 @ 1d4323a / Formatting, event and Markdown checks
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: d675f9d4c203380c0081c384d961bc06fd84f88f
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          prettier: true
-          vdev: true
-          markdownlint-cli2: true
-      - run: make check-fmt
-      - run: make check-events
-      - run: make check-markdown
-
-  win_tls:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / TLS feature combinations
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-      - name: Run the four upstream feature combinations
-        run: |
-          for features in "" tls-ring tls-aws-lc tls-ring,tls-aws-lc; do
-            echo "TLS features [$features]"
-            cargo test --locked -p vector-core --no-default-features --features "$features" --lib tls::tests
-          done
-          tree="$(cargo tree --locked -p vector-core --no-default-features --features tls-aws-lc -e normal --target all --prefix none)"
-          if grep -E '^ring v' <<<"$tree"; then exit 1; fi
-
-  win_licenses:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Dependency and license policy
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: base
-          ref: a95afb8c281820c77e3fb974d17041442ac321dd
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          cargo-deny: true
-          dd-rust-license-tool: true
-      - run: make check-licenses
-      - if: ${{ !cancelled() }}
-        run: make check-deny-licenses
-      - if: ${{ !cancelled() }}
-        run: vdev check deny --base-dir base
-
-  win_vrl:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Vector Remap Language
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          protoc: true
-          wasm-pack: true
-      - run: make test-vrl
-
-  win_playground:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / VRL playground
-    runs-on: ubuntu-24.04
-    timeout-minutes: 85
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-        with:
-          rust: true
-          wasm-pack: true
-      - run: |
-          cd lib/vector-vrl/web-playground/
-          rustup target add wasm32-unknown-unknown
-          wasm-pack build --target web --out-dir public/pkg
-
-  win_style:
-    if: github.repository == 'tot19/vector'
-    name: 27692 @ 67307b8 / Formatting, event and Markdown checks
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: 67307b870f42923aaa019eae8cb3f9fc27c1d78b
+          ref: 1d4323ad9ec0c65c01ee8f97427d064c5872d37d
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
