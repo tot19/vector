@@ -19,13 +19,13 @@ env:
 jobs:
   native:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Windows Event Log
+    name: 27692 @ c2d21c1 / Windows Event Log
     runs-on: windows-2025
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
@@ -38,15 +38,41 @@ jobs:
         run: >-
           cargo test --locked -p vector --lib --no-default-features --features sources-windows_event_log-integration-tests windows_event_log:: -- --skip integration_tests::
 
+      - name: Verify cleanup on a partial manifest import using a stub
+        shell: powershell
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE 'tests/integration/windows-event-log/metadata.ps1'
+          $work = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString()))
+          $global:calls = @()
+          function wevtutil.exe {
+              $global:calls += $args[0]
+              if ($args[0] -eq 'im') { throw 'simulated partial registration' }
+              if ($args[0] -ne 'um') { throw 'unexpected provider command' }
+              $global:LASTEXITCODE = 0
+          }
+          Push-Location $work
+          try {
+              try {
+                  & $script -Provider "Vector-Metadata-Test-$([guid]::NewGuid())"
+                  throw 'fixture should fail'
+              } catch {
+                  if ($_.Exception.Message -notmatch 'simulated partial registration') { throw }
+              }
+              if (($global:calls -join ',') -ne 'im,um') { throw 'missing cleanup' }
+              Write-Host 'Verified cleanup after simulated partial registration.'
+          } finally {
+              Pop-Location
+          }
+
   win_workspace:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Workspace and component validation
+    name: 27692 @ c2d21c1 / Workspace and component validation
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -62,13 +88,13 @@ jobs:
 
   win_clippy:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Workspace Clippy
+    name: 27692 @ c2d21c1 / Workspace Clippy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -79,13 +105,13 @@ jobs:
 
   win_generated:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Generated docs and examples
+    name: 27692 @ c2d21c1 / Generated docs and examples
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -98,13 +124,13 @@ jobs:
 
   win_tls:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / TLS feature combinations
+    name: 27692 @ c2d21c1 / TLS feature combinations
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -121,13 +147,13 @@ jobs:
 
   win_licenses:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Dependency and license policy
+    name: 27692 @ c2d21c1 / Dependency and license policy
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -146,13 +172,13 @@ jobs:
 
   win_cue:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / CUE documentation and website build
+    name: 27692 @ c2d21c1 / CUE documentation and website build
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -163,13 +189,13 @@ jobs:
 
   win_vrl:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Vector Remap Language
+    name: 27692 @ c2d21c1 / Vector Remap Language
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -180,13 +206,13 @@ jobs:
 
   win_playground:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / VRL playground
+    name: 27692 @ c2d21c1 / VRL playground
     runs-on: ubuntu-24.04
     timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
@@ -199,13 +225,13 @@ jobs:
 
   win_style:
     if: github.repository == 'tot19/vector'
-    name: 27692 @ e290b97 / Formatting, event and Markdown checks
+    name: 27692 @ c2d21c1 / Formatting, event and Markdown checks
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: e290b97c5c5514643c000e1562d6dbc524f2d596
+          ref: c2d21c19057b0d3de6a23e3f8fce2a2ce800a5dd
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
